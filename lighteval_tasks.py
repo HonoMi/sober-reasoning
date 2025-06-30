@@ -15,6 +15,8 @@
 """Custom evaluation tasks for LightEval."""
 
 import random
+import os
+from textwrap import dedent
 
 from lighteval.metrics.dynamic_metrics import (
     ExprExtractionConfig,
@@ -26,28 +28,60 @@ from lighteval.tasks.lighteval_task import LightevalTaskConfig
 from lighteval.tasks.requests import Doc
 from lighteval.utils.language import Language
 
+_NO_SOBER_PROMPT = os.getenv("NO_SOBER_PROMPT", "0") == "1"
+
 
 # Prompt template adapted from
 # - simple-evals: https://github.com/openai/simple-evals/blob/6e84f4e2aed6b60f6a0c7b8f06bbbf4bfde72e58/math_eval.py#L17
 # - Llama 3: https://huggingface.co/datasets/meta-llama/Llama-3.2-1B-Instruct-evals/viewer/Llama-3.2-1B-Instruct-evals__math__details?views%5B%5D=llama_32_1b_instruct_evals__math__details
 # Note that it is important to have the final answer in a box for math-verify to work correctly
-MATH_QUERY_TEMPLATE = """
-Solve the following math problem efficiently and clearly.  The last line of your response should be of the following format: 'Therefore, the final answer is: $\\boxed{{ANSWER}}$. I hope it is correct' (without quotes) where ANSWER is just the final number or expression that solves the problem. Think step by step before answering.
 
-{Question}
-""".strip()
+# MATH_QUERY_TEMPLATE = """
+# Solve the following math problem efficiently and clearly.  The last line of your response should be of the following format: 'Therefore, the final answer is: $\\boxed{{ANSWER}}$. I hope it is correct' (without quotes) where ANSWER is just the final number or expression that solves the problem. Think step by step before answering.
+# 
+# {Question}
+# """.strip()
+
+if _NO_SOBER_PROMPT:
+    MATH_QUERY_TEMPLATE = "{Question}"
+else:
+    MATH_QUERY_TEMPLATE = dedent(
+        """
+        Solve the following math problem efficiently and clearly. The last line of your response should be of the following format: 'Therefore, the final answer is: $\\boxed{{ANSWER}}$.' (without quotes) where ANSWER is just the final number or expression that solves the problem. Think step by step before answering.
+
+        {Question}
+        """
+    ).strip()
+
 
 # Prompt template from simple-evals: https://github.com/openai/simple-evals/blob/83ed7640a7d9cd26849bcb3340125002ef14abbe/common.py#L14
-GPQA_QUERY_TEMPLATE = """
-Answer the following multiple choice question. The last line of your response should be of the following format: 'Answer: $LETTER' (without quotes) where LETTER is one of ABCD. Think step by step before answering.
+# GPQA_QUERY_TEMPLATE = """
+# Answer the following multiple choice question. The last line of your response should be of the following format: 'Answer: $LETTER' (without quotes) where LETTER is one of ABCD. Think step by step before answering.
+# 
+# {Question}
+# 
+# A) {A}
+# B) {B}
+# C) {C}
+# D) {D}
+# """.strip()
 
-{Question}
+if _NO_SOBER_PROMPT:
+    GPQA_QUERY_TEMPLATE = "{Question}"
+else:
+    GPQA_QUERY_TEMPLATE = dedent(
+        """
+        Answer the following multiple choice question. The last line of your response should be of the following format: 'Answer: $LETTER' (without quotes) where LETTER is one of ABCD. Think step by step before answering.
 
-A) {A}
-B) {B}
-C) {C}
-D) {D}
-""".strip()
+        {Question}
+
+        A) {A}
+        B) {B}
+        C) {C}
+        D) {D}
+        """
+    ).strip()
+
 
 latex_gold_metric = multilingual_extractive_match_metric(
     language=Language.ENGLISH,

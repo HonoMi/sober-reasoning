@@ -68,7 +68,9 @@ def main():
         return
 
     system_prompt = None
-    if args.system_prompt is not None and os.path.exists(args.system_prompt):
+    if args.system_prompt is not None:
+        if not os.path.exists(args.system_prompt):
+            raise ValueError()
         with open(args.system_prompt, "r") as f:
             system_prompt = f.read()
 
