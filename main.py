@@ -11,6 +11,8 @@ import argparse
 import json
 from fsspec import url_to_fs
 
+from chat_template_lib import get_hf_chat_template, patch_hf_apply_chat_template
+
 __version__ = f"2.0_lighteval@{lighteval.__version__}"
 
 
@@ -38,6 +40,7 @@ def parse_args():
     parser.add_argument("--system_prompt", type=str, default=None)
     parser.add_argument("--custom_tasks_directory", type=str, default=None)
     parser.add_argument("--use_chat_template", action="store_true")
+    parser.add_argument("--custom_chat_template_name", type=str, default=None)
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--launcher_type", type=str, default="VLLM")
     return parser.parse_args()
@@ -62,6 +65,8 @@ def main():
         fname += f"-{max_model_length}"
     if not args.use_chat_template:
         fname += "-nochat"
+    if args.custom_chat_template_name is not None:
+        patch_hf_apply_chat_template(get_hf_chat_template(args.custom_chat_template_name))
     fpath = os.path.join(output_dir, folder, f"{fname}.json")
     if fs.exists(fpath) and not args.overwrite:
         print(f"File {fpath} already exists. Skipping.")
