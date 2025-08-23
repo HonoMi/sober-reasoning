@@ -42,13 +42,15 @@ _NO_SOBER_PROMPT = os.getenv("NO_SOBER_PROMPT", "0") == "1"
 # {Question}
 # """.strip()
 
+
+
 if _NO_SOBER_PROMPT:
     MATH_QUERY_TEMPLATE = "{Question}"
 else:
     MATH_QUERY_TEMPLATE = dedent(
         """
         Solve the following math problem efficiently and clearly. The last line of your response should be of the following format: 'Therefore, the final answer is: $\\boxed{{ANSWER}}$.' (without quotes) where ANSWER is just the final number or expression that solves the problem. Think step by step before answering.
-
+ 
         {Question}
         """
     ).strip()
@@ -81,6 +83,12 @@ else:
         D) {D}
         """
     ).strip()
+
+
+extra_user_instruction = os.getenv("SOBER_EXTRA_USER_INSTRUCTION", None)
+if extra_user_instruction is not None:
+    MATH_QUERY_TEMPLATE += " " + extra_user_instruction
+    GPQA_QUERY_TEMPLATE += " " + extra_user_instruction
 
 
 latex_gold_metric = multilingual_extractive_match_metric(
