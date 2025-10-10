@@ -18,11 +18,13 @@ import random
 import os
 from textwrap import dedent
 
-from lighteval.metrics.dynamic_metrics import (
+# from lighteval.metrics.dynamic_metrics import (
+from lighteval.metrics.metrics import (
     ExprExtractionConfig,
     IndicesExtractionConfig,
     LatexExtractionConfig,
-    multilingual_extractive_match_metric,
+    # multilingual_extractive_match_metric,
+    MultilingualExtractiveMatchMetric as multilingual_extractive_match_metric,
 )
 from lighteval.tasks.lighteval_task import LightevalTaskConfig
 from lighteval.tasks.requests import Doc
@@ -192,7 +194,8 @@ aime24 = LightevalTaskConfig(
     few_shots_split=None,
     few_shots_select=None,
     generation_size=32768,
-    metric=[expr_gold_metric],
+    # metric=[expr_gold_metric],
+    metrics=[expr_gold_metric],
     version=1,
 )
 aime25 = LightevalTaskConfig(
@@ -206,7 +209,8 @@ aime25 = LightevalTaskConfig(
     few_shots_split=None,
     few_shots_select=None,
     generation_size=32768,
-    metric=[expr_gold_metric],
+    # metric=[expr_gold_metric],
+    metrics=[expr_gold_metric],
     version=1,
 )
 math_500 = LightevalTaskConfig(
@@ -220,7 +224,8 @@ math_500 = LightevalTaskConfig(
     few_shots_split=None,
     few_shots_select=None,
     generation_size=32768,
-    metric=[latex_gold_metric],
+    # metric=[latex_gold_metric],
+    metrics=[latex_gold_metric],
     version=1,
 )
 gpqa_diamond = LightevalTaskConfig(
@@ -234,9 +239,10 @@ gpqa_diamond = LightevalTaskConfig(
     few_shots_split=None,
     few_shots_select=None,
     generation_size=32768,  # needed for reasoning models like R1
-    metric=[gpqa_metric],
+    # metric=[gpqa_metric],
+    metrics=[gpqa_metric],
     stop_sequence=[],  # no stop sequence, will use eos token
-    trust_dataset=True,
+    # trust_dataset=True,
     version=1,
 )
 minerva = LightevalTaskConfig(
@@ -250,7 +256,8 @@ minerva = LightevalTaskConfig(
     few_shots_split=None,
     few_shots_select=None,
     generation_size=32768,
-    metric=[latex_gold_metric],
+    # metric=[latex_gold_metric],
+    metrics=[latex_gold_metric],
     version=1,
 )
 amc23 = LightevalTaskConfig(
@@ -264,7 +271,8 @@ amc23 = LightevalTaskConfig(
     few_shots_split=None,
     few_shots_select=None,
     generation_size=32768,
-    metric=[expr_gold_metric],
+    # metric=[expr_gold_metric],
+    metrics=[expr_gold_metric],
     version=1,
 )
 olympiadbench = LightevalTaskConfig(
@@ -278,7 +286,8 @@ olympiadbench = LightevalTaskConfig(
     few_shots_split=None,
     few_shots_select=None,
     generation_size=32768,
-    metric=[latex_gold_metric],
+    # metric=[latex_gold_metric],
+    metrics=[latex_gold_metric],
     version=1,
 )
 
