@@ -33,6 +33,7 @@ def parse_args():
     parser.add_argument("--repetition_penalty", type=float, default=None)
     parser.add_argument("--task", type=str, default="lighteval|aime24|0|0")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--max-samples", type=int, default=None)
     parser.add_argument("--max_new_tokens", type=int, default=32768)
     parser.add_argument("--max_model_length", type=int, default=None)
     parser.add_argument("--gpu_memory_utilization", type=float, default=0.9)
@@ -74,10 +75,11 @@ def main():
 
     system_prompt = None
     if args.system_prompt is not None:
-        if not os.path.exists(args.system_prompt):
-            raise ValueError()
-        with open(args.system_prompt, "r") as f:
-            system_prompt = f.read()
+        # if not os.path.exists(args.system_prompt):
+        #     raise ValueError()
+        # with open(args.system_prompt, "r") as f:
+        #     system_prompt = f.read()
+        raise NotImplementedError("System prompt not supported yet.")
 
     # env_config = EnvConfig()
 
@@ -98,15 +100,16 @@ def main():
         custom_tasks_directory=args.custom_tasks_directory,
         # override_batch_size=-1,  # Cannot override batch size when using VLLM
         num_fewshot_seeds=1,
-        max_samples=None,
+        # max_samples=None,
+        max_samples=args.max_samples,
         # use_chat_template=args.use_chat_template,
         # system_prompt=system_prompt,
         load_responses_from_details_date_id=None,
     )
 
     model_config = VLLMModelConfig(
-        model_name=args.model,
         # pretrained=args.model,
+        model_name=args.model,
         dtype=args.dtype,
         seed=args.seed,
         # use_chat_template=args.use_chat_template,
@@ -150,14 +153,14 @@ def main():
         "gpu_memory_utilization": args.gpu_memory_utilization,
         "dtype": args.dtype,
         "seed": args.seed,
-        "system_prompt": system_prompt,
+        "# system_prompt": system_prompt,
         "use_chat_template": args.use_chat_template,
         "results": results["results"]["all"],
         "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
         "version": __version__,
         "launcher_type": args.launcher_type,
         "device_name": torch.cuda.get_device_name(),
-        "lighteval_config": results["config_general"],
+        # "lighteval_config": results["config_general"],
     }
 
     print(json.dumps(data, indent=2))
