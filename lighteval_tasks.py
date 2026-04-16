@@ -90,8 +90,8 @@ else:
 
 extra_user_instruction = os.getenv("SOBER_EXTRA_USER_INSTRUCTION", None)
 if extra_user_instruction is not None:
-    MATH_QUERY_TEMPLATE += " " + extra_user_instruction
-    GPQA_QUERY_TEMPLATE += " " + extra_user_instruction
+    MATH_QUERY_TEMPLATE += " " + extra_user_instruction.replace('boxed{}', 'boxed{{}}')
+    GPQA_QUERY_TEMPLATE += " " + extra_user_instruction.replace('boxed{}', 'boxed{{}}')
 
 
 # latex_gold_metric = multilingual_extractive_match_metric(
@@ -150,12 +150,17 @@ def amc_prompt_fn(line, task_name: str = None):
 
 
 def minerva_prompt_fn(line, task_name: str = None):
-    return Doc(
-        task_name=task_name,
-        query=MATH_QUERY_TEMPLATE.format(Question=line["problem"]),
-        choices=[line["solution"]],
-        gold_index=0,
-    )
+    try:
+        return Doc(
+            task_name=task_name,
+            query=MATH_QUERY_TEMPLATE.format(Question=line["problem"]),
+            choices=[line["solution"]],
+            gold_index=0,
+        )
+    except:
+        import pudb; pudb.set_trace()
+        raise
+
 
 
 def olympiadbench_prompt_fn(line, task_name: str = None):
