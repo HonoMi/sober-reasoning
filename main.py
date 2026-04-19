@@ -11,7 +11,7 @@ import argparse
 import json
 from fsspec import url_to_fs
 
-from chat_template_lib import get_hf_chat_template, patch_hf_apply_chat_template
+from chat_template_lib import get_instruction
 
 __version__ = f"2.0_lighteval@{lighteval.__version__}"
 
@@ -39,12 +39,36 @@ def parse_args():
     parser.add_argument("--gpu_memory_utilization", type=float, default=0.9)
     parser.add_argument("--dtype", type=str, default="bfloat16")
     parser.add_argument("--system_prompt", type=str, default=None)
+    parser.add_argument("--system_instruction_name", type=str, default=None)
+    parser.add_argument("--extra_user_instruction_name", type=str, default=None)
     parser.add_argument("--custom_tasks_directory", type=str, default=None)
     parser.add_argument("--use_chat_template", action="store_true")
-    parser.add_argument("--custom_chat_template_name", type=str, default=None)
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--launcher_type", type=str, default="VLLM")
     return parser.parse_args()
+
+
+def _resolve_system_prompt(args) -> str | None:
+    if args.system_instruction_name is not None and args.system_prompt is not None:
+        raise ValueError("Use either --system_instruction_name or --system_prompt, not both.")
+
+    if args.system_instruction_name is not None:
+        return get_instruction(args.system_instruction_name)
+
+    if args.system_prompt is not None:
+        if os.path.exists(args.system_prompt):
+            with open(args.system_prompt, "r") as f:
+                return f.read()
+        return args.system_prompt
+
+    return None
+
+
+def _resolve_extra_user_instruction(args) -> str | None:
+    if args.extra_user_instruction_name is not None:
+        return get_instruction(args.extra_user_instruction_name)
+
+    return os.getenv("SOBER_EXTRA_USER_INSTRUCTION", None)
 
 
 def main():
@@ -66,20 +90,17 @@ def main():
         fname += f"-{max_model_length}"
     if not args.use_chat_template:
         fname += "-nochat"
-    if args.custom_chat_template_name is not None:
-        patch_hf_apply_chat_template(get_hf_chat_template(args.custom_chat_template_name))
     fpath = os.path.join(output_dir, folder, f"{fname}.json")
     if fs.exists(fpath) and not args.overwrite:
         print(f"File {fpath} already exists. Skipping.")
         return
 
-    system_prompt = None
-    if args.system_prompt is not None:
-        # if not os.path.exists(args.system_prompt):
-        #     raise ValueError()
-        # with open(args.system_prompt, "r") as f:
-        #     system_prompt = f.read()
-        raise NotImplementedError("System prompt not supported yet.")
+    system_prompt = _resolve_system_prompt(args)
+    extra_user_instruction = _resolve_extra_user_instruction(args)
+    if extra_user_instruction is None:
+        os.environ.pop("SOBER_EXTRA_USER_INSTRUCTION", None)
+    else:
+        os.environ["SOBER_EXTRA_USER_INSTRUCTION"] = extra_user_instruction
 
     # env_config = EnvConfig()
 
@@ -112,9 +133,9 @@ def main():
         model_name=args.model,
         dtype=args.dtype,
         seed=args.seed,
-        # use_chat_template=args.use_chat_template,
         max_model_length=max_model_length,
         gpu_memory_utilization=args.gpu_memory_utilization,
+        system_prompt=system_prompt,
         generation_parameters=GenerationParameters(
             max_new_tokens=args.max_new_tokens,
             seed=args.seed,
@@ -153,7 +174,10 @@ def main():
         "gpu_memory_utilization": args.gpu_memory_utilization,
         "dtype": args.dtype,
         "seed": args.seed,
-        "# system_prompt": system_prompt,
+        "system_instruction_name": args.system_instruction_name,
+        "system_prompt": system_prompt,
+        "extra_user_instruction_name": args.extra_user_instruction_name,
+        "extra_user_instruction": extra_user_instruction,
         "use_chat_template": args.use_chat_template,
         "results": results["results"]["all"],
         "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
