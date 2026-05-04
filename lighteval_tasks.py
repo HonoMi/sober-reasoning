@@ -17,6 +17,7 @@
 import random
 import os
 from textwrap import dedent
+from logging import getLogger
 
 # from lighteval.metrics.dynamic_metrics import (
 from lighteval.metrics.metrics import (
@@ -32,6 +33,8 @@ from lighteval.tasks.requests import Doc
 from lighteval.utils.language import Language
 
 _NO_SOBER_PROMPT = os.getenv("NO_SOBER_PROMPT", "0") == "1"
+
+logger = getLogger(__name__)
 
 
 # Prompt template adapted from
@@ -90,8 +93,17 @@ else:
 
 extra_user_instruction = os.getenv("SOBER_EXTRA_USER_INSTRUCTION", None)
 if extra_user_instruction is not None:
+    math_query_template_org = MATH_QUERY_TEMPLATE
     MATH_QUERY_TEMPLATE += " " + extra_user_instruction.replace('boxed{}', 'boxed{{}}')
+    # show old and new
+    logger.info(f"Original MATH_QUERY_TEMPLATE:\n{math_query_template_org}")
+    logger.info(f"New MATH_QUERY_TEMPLATE:\n{MATH_QUERY_TEMPLATE}")
+
+    gpqa_query_template_org = GPQA_QUERY_TEMPLATE
     GPQA_QUERY_TEMPLATE += " " + extra_user_instruction.replace('boxed{}', 'boxed{{}}')
+    logger.info(f"Original GPQA_QUERY_TEMPLATE:\n{gpqa_query_template_org}")
+    logger.info(f"New GPQA_QUERY_TEMPLATE:\n{GPQA_QUERY_TEMPLATE}")
+
 
 
 # latex_gold_metric = multilingual_extractive_match_metric(
