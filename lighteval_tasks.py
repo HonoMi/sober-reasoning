@@ -14,8 +14,8 @@
 
 """Custom evaluation tasks for LightEval."""
 
-import random
 import os
+import random
 from textwrap import dedent
 from logging import getLogger
 
