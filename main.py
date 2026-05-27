@@ -1,6 +1,9 @@
 import os
 import lighteval
 import torch
+import functools
+import logging
+import re
 from lighteval.logging.evaluation_tracker import EvaluationTracker
 from lighteval.models.vllm.vllm_model import VLLMModelConfig
 from lighteval.models.model_input import GenerationParameters
@@ -10,10 +13,246 @@ from datetime import datetime
 import argparse
 import json
 from fsspec import url_to_fs
+from packaging.version import InvalidVersion, Version
 
 from chat_template_lib import get_instruction
 
 __version__ = f"2.0_lighteval@{lighteval.__version__}"
+logger = logging.getLogger(__name__)
+_HARMONY_FINAL_PREFIX_RE = re.compile(r"^\s*(?:assistant\s+)?final\b[:\s]*", re.IGNORECASE)
+
+
+def str_to_bool(value):
+    if isinstance(value, bool):
+        return value
+    normalized = value.strip().lower()
+    if normalized in {"1", "true", "t", "yes", "y", "on"}:
+        return True
+    if normalized in {"0", "false", "f", "no", "n", "off"}:
+        return False
+    raise argparse.ArgumentTypeError(f"Invalid boolean value: {value}")
+
+
+def _is_enable_thinking_kwarg_error(exc: Exception) -> bool:
+    message = str(exc)
+    return "enable_thinking" in message and (
+        "unexpected keyword argument" in message
+        or "got an unexpected keyword argument" in message
+        or "takes no keyword argument" in message
+        or "takes no argument" in message
+        or "macro" in message
+    )
+
+
+def patch_apply_chat_template_for_enable_thinking(enable_thinking: bool | None) -> None:
+    if enable_thinking is None:
+        return
+
+    import transformers
+
+    for class_name in ("PreTrainedTokenizerBase", "ProcessorMixin"):
+        try:
+            cls = getattr(transformers, class_name, None)
+        except Exception as exc:
+            import logging
+
+            logging.getLogger(__name__).debug(
+                "Skipping %s enable_thinking patch: %r", class_name, exc
+            )
+            continue
+        if cls is None or not hasattr(cls, "apply_chat_template"):
+            continue
+
+        if not getattr(cls, "_sober_enable_thinking_patch_installed", False):
+            original = cls.apply_chat_template
+
+            @functools.wraps(original)
+            def wrapped_apply_chat_template(
+                self,
+                *args,
+                __original=original,
+                **kwargs,
+            ):
+                patched_kwargs = dict(kwargs)
+                default_enable_thinking = getattr(
+                    type(self),
+                    "_sober_default_enable_thinking",
+                    None,
+                )
+                if (
+                    default_enable_thinking is not None
+                    and "enable_thinking" not in patched_kwargs
+                ):
+                    patched_kwargs["enable_thinking"] = default_enable_thinking
+                try:
+                    return __original(self, *args, **patched_kwargs)
+                except Exception as exc:
+                    if (
+                        "enable_thinking" not in patched_kwargs
+                        or not _is_enable_thinking_kwarg_error(exc)
+                    ):
+                        raise
+                    patched_kwargs.pop("enable_thinking", None)
+                    return __original(self, *args, **patched_kwargs)
+
+            cls.apply_chat_template = wrapped_apply_chat_template
+            cls._sober_enable_thinking_patch_installed = True
+
+        cls._sober_default_enable_thinking = enable_thinking
+
+
+def _normalize_model_name(model_name):
+    if not isinstance(model_name, str):
+        return None
+    normalized = model_name.strip().strip('"').strip("'")
+    return normalized or None
+
+
+def _is_gemma4_model_name(model_name) -> bool:
+    normalized = _normalize_model_name(model_name)
+    if normalized is None:
+        return False
+    lowered = normalized.lower().replace("_", "-")
+    return "gemma-4" in lowered or "gemma4" in lowered
+
+
+def _is_llm_jp4_model_name(model_name) -> bool:
+    normalized = _normalize_model_name(model_name)
+    if normalized is None:
+        return False
+    lowered = normalized.lower().replace("_", "-")
+    return "llm-jp-4" in lowered or "llmjp-4" in lowered
+
+
+def _parse_version_or_none(version_string: str):
+    try:
+        return Version(version_string)
+    except InvalidVersion:
+        return None
+
+
+def ensure_vllm_model_compatibility(model_name: str) -> None:
+    if not _is_gemma4_model_name(model_name):
+        return
+
+    import transformers
+    import vllm
+
+    min_vllm = Version("0.19.0")
+    min_transformers = Version("5.5.0")
+    vllm_version_raw = getattr(vllm, "__version__", "unknown")
+    transformers_version_raw = getattr(transformers, "__version__", "unknown")
+    vllm_version = _parse_version_or_none(vllm_version_raw)
+    transformers_version = _parse_version_or_none(transformers_version_raw)
+
+    problems = []
+    if vllm_version is None or vllm_version < min_vllm:
+        problems.append(f"vllm>={min_vllm} is required (found {vllm_version_raw})")
+    if transformers_version is None or transformers_version < min_transformers:
+        problems.append(
+            f"transformers>={min_transformers} is required (found {transformers_version_raw})"
+        )
+
+    if problems:
+        raise ValueError(
+            "Gemma 4 is not compatible with the current vLLM stack. "
+            f"model={model_name}, vllm={vllm_version_raw}, transformers={transformers_version_raw}. "
+            "Gemma 4 support was added in vLLM v0.19.0, and older versions fail while parsing the "
+            "Gemma 4 rope_scaling configuration. "
+            + "; ".join(problems)
+        )
+
+
+def _strip_harmony_final_prefix(text: str) -> str:
+    return _HARMONY_FINAL_PREFIX_RE.sub("", text, count=1)
+
+
+def _extract_harmony_content(tokenizer, token_ids: list[int], fallback_text: str) -> str:
+    decoded_text = fallback_text
+    if token_ids:
+        try:
+            decoded_text = tokenizer.decode(token_ids)
+        except Exception as exc:
+            logger.debug("Failed to decode Harmony token ids: %r", exc)
+
+    if hasattr(tokenizer, "parse_response"):
+        try:
+            parsed = tokenizer.parse_response(decoded_text)
+            content = parsed.get("content") if isinstance(parsed, dict) else None
+            if isinstance(content, str) and content.strip():
+                return content
+        except Exception as exc:
+            logger.debug("Failed to parse Harmony response: %r", exc)
+
+    if token_ids and hasattr(tokenizer, "parse_harmony_message"):
+        try:
+            response_prefill = tokenizer.encode("<|start|>assistant")
+            parsed_messages = tokenizer.parse_harmony_message(response_prefill + token_ids)
+            last_content = None
+            for message in parsed_messages:
+                content = getattr(message, "content", None)
+                if content is not None and getattr(content, "token_ids", None):
+                    text = tokenizer.decode(content.token_ids)
+                    if text.strip():
+                        last_content = text
+            if last_content is not None:
+                return last_content
+        except Exception as exc:
+            logger.debug("Failed to parse Harmony token stream: %r", exc)
+
+    return _strip_harmony_final_prefix(decoded_text)
+
+
+def _rewrite_lighteval_model_responses(model, responses):
+    tokenizer = getattr(model, "tokenizer", None)
+    if tokenizer is None or (
+        not hasattr(tokenizer, "parse_response")
+        and not hasattr(tokenizer, "parse_harmony_message")
+    ):
+        return responses
+
+    for response in responses:
+        if not getattr(response, "text", None):
+            continue
+
+        output_tokens = list(getattr(response, "output_tokens", []) or [])
+        response.text = [
+            _extract_harmony_content(
+                tokenizer,
+                list(output_tokens[idx]) if idx < len(output_tokens) else [],
+                text,
+            )
+            for idx, text in enumerate(response.text)
+        ]
+
+    return responses
+
+
+def patch_lighteval_vllm_harmony_postprocess() -> None:
+    from lighteval.models.vllm.vllm_model import AsyncVLLMModel, VLLMModel
+
+    if getattr(VLLMModel, "_sober_harmony_postprocess_patch_installed", False):
+        return
+
+    original_greedy_until = VLLMModel.greedy_until
+
+    @functools.wraps(original_greedy_until)
+    def wrapped_greedy_until(self, *args, **kwargs):
+        responses = original_greedy_until(self, *args, **kwargs)
+        return _rewrite_lighteval_model_responses(self, responses)
+
+    VLLMModel.greedy_until = wrapped_greedy_until
+    VLLMModel._sober_harmony_postprocess_patch_installed = True
+
+    original_async_greedy_until = AsyncVLLMModel.greedy_until
+
+    @functools.wraps(original_async_greedy_until)
+    async def wrapped_async_greedy_until(self, *args, **kwargs):
+        responses = await original_async_greedy_until(self, *args, **kwargs)
+        return _rewrite_lighteval_model_responses(self, responses)
+
+    AsyncVLLMModel.greedy_until = wrapped_async_greedy_until
+    AsyncVLLMModel._sober_harmony_postprocess_patch_installed = True
 
 
 def parse_args():
@@ -42,6 +281,7 @@ def parse_args():
     parser.add_argument("--system_instruction_name", type=str, default=None)
     parser.add_argument("--extra_user_instruction_name", type=str, default=None)
     parser.add_argument("--custom_tasks_directory", type=str, default=None)
+    parser.add_argument("--enable_thinking", nargs="?", const=True, default=None, type=str_to_bool)
     parser.add_argument("--use_chat_template", action="store_true")
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--launcher_type", type=str, default="VLLM")
@@ -74,6 +314,9 @@ def _resolve_extra_user_instruction(args) -> str | None:
 def main():
     start = datetime.now()
     args = parse_args()
+    patch_apply_chat_template_for_enable_thinking(args.enable_thinking)
+    ensure_vllm_model_compatibility(args.model)
+    patch_lighteval_vllm_harmony_postprocess()
     fs, output_dir = url_to_fs(args.output_dir)
 
     max_model_length = args.max_model_length
@@ -135,6 +378,7 @@ def main():
         seed=args.seed,
         max_model_length=max_model_length,
         gpu_memory_utilization=args.gpu_memory_utilization,
+        trust_remote_code=_is_llm_jp4_model_name(args.model),
         system_prompt=system_prompt,
         generation_parameters=GenerationParameters(
             max_new_tokens=args.max_new_tokens,
@@ -178,6 +422,7 @@ def main():
         "system_prompt": system_prompt,
         "extra_user_instruction_name": args.extra_user_instruction_name,
         "extra_user_instruction": extra_user_instruction,
+        "enable_thinking": args.enable_thinking,
         "use_chat_template": args.use_chat_template,
         "results": results["results"]["all"],
         "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
