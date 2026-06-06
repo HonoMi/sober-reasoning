@@ -33,6 +33,7 @@ from lighteval.tasks.requests import Doc
 from lighteval.utils.language import Language
 
 _NO_SOBER_PROMPT = os.getenv("NO_SOBER_PROMPT", "0") == "1"
+_PROMPT_THINK_TAG = os.getenv("SOBER_PROMPT_THINK_TAG", "0") == "1"
 
 logger = getLogger(__name__)
 
@@ -101,6 +102,17 @@ if extra_user_instruction is not None:
 
     gpqa_query_template_org = GPQA_QUERY_TEMPLATE
     GPQA_QUERY_TEMPLATE += " " + extra_user_instruction.replace('boxed{}', 'boxed{{}}')
+    logger.info(f"Original GPQA_QUERY_TEMPLATE:\n{gpqa_query_template_org}")
+    logger.info(f"New GPQA_QUERY_TEMPLATE:\n{GPQA_QUERY_TEMPLATE}")
+
+if _PROMPT_THINK_TAG:
+    math_query_template_org = MATH_QUERY_TEMPLATE
+    MATH_QUERY_TEMPLATE += "\n<think>"
+    logger.info(f"Original MATH_QUERY_TEMPLATE:\n{math_query_template_org}")
+    logger.info(f"New MATH_QUERY_TEMPLATE:\n{MATH_QUERY_TEMPLATE}")
+
+    gpqa_query_template_org = GPQA_QUERY_TEMPLATE
+    GPQA_QUERY_TEMPLATE += "\n<think>"
     logger.info(f"Original GPQA_QUERY_TEMPLATE:\n{gpqa_query_template_org}")
     logger.info(f"New GPQA_QUERY_TEMPLATE:\n{GPQA_QUERY_TEMPLATE}")
 
