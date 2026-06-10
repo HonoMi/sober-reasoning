@@ -213,68 +213,64 @@ def gpqa_prompt_fn(line, task_name: str = None):
 
 
 # Define tasks
-# aime24 = LightevalTaskConfig(
-#     name="aime24",
-#     # suite=["custom"],
-#     prompt_function=aime_prompt_fn,
-#     hf_repo="HuggingFaceH4/aime_2024",
-#     hf_subset="default",
-#     hf_avail_splits=["train"],
-#     evaluation_splits=["train"],
-#     few_shots_split=None,
-#     few_shots_select=None,
-#     generation_size=32768,
-#     # metric=[expr_gold_metric],
-#     metrics=[Metrics.avg_at_n_math(sample_params={"n": 1})],   # lighteval/tasks/tasks/aime.py
-#     version=1,
-# )
-# aime25 = LightevalTaskConfig(
-#     name="aime25",
-#     # suite=["custom"],
-#     prompt_function=aime_prompt_fn,
-#     hf_repo="yentinglin/aime_2025",
-#     hf_subset="default",
-#     hf_avail_splits=["train"],
-#     evaluation_splits=["train"],
-#     few_shots_split=None,
-#     few_shots_select=None,
-#     generation_size=32768,
-#     # metric=[expr_gold_metric],
-#     metrics=[Metrics.avg_at_n_math(sample_params={"n": 1})],
-#     version=1,
-# )
-# math_500 = LightevalTaskConfig(
-#     name="math_500",
-#     # suite=["custom"],
-#     prompt_function=math_prompt_fn,
-#     hf_repo="HuggingFaceH4/MATH-500",
-#     hf_subset="default",
-#     hf_avail_splits=["test"],
-#     evaluation_splits=["test"],
-#     few_shots_split=None,
-#     few_shots_select=None,
-#     generation_size=32768,
-#     # metric=[latex_gold_metric],
-#     metrics=[Metrics.avg_at_n_math(sample_params={"n": 1})],
-#     version=1,
-# )
-# gpqa_diamond = LightevalTaskConfig(
-#     name="gpqa:diamond",
-#     # suite=["custom"],
-#     prompt_function=gpqa_prompt_fn,
-#     hf_repo="Idavidrein/gpqa",
-#     hf_subset="gpqa_diamond",
-#     hf_avail_splits=["train"],
-#     evaluation_splits=["train"],
-#     few_shots_split=None,
-#     few_shots_select=None,
-#     generation_size=32768,  # needed for reasoning models like R1
-#     # metric=[gpqa_metric],
-#     metrics=[gpqa_metric],
-#     stop_sequence=[],  # no stop sequence, will use eos token
-#     # trust_dataset=True,
-#     version=1,
-# )
+aime24 = LightevalTaskConfig(
+    name="aime24",
+    # suite=["custom"],
+    prompt_function=aime_prompt_fn,
+    hf_repo="HuggingFaceH4/aime_2024",
+    hf_subset="default",
+    hf_avail_splits=["train"],
+    evaluation_splits=["train"],
+    few_shots_split=None,
+    few_shots_select=None,
+    generation_size=32768,
+    metrics=[Metrics.avg_at_n_math(sample_params={"n": 1})],   # lighteval/tasks/tasks/aime.py
+    version=1,
+)
+aime25 = LightevalTaskConfig(
+    name="aime25",
+    # suite=["custom"],
+    prompt_function=aime_prompt_fn,
+    hf_repo="yentinglin/aime_2025",
+    hf_subset="default",
+    hf_avail_splits=["train"],
+    evaluation_splits=["train"],
+    few_shots_split=None,
+    few_shots_select=None,
+    generation_size=32768,
+    metrics=[Metrics.avg_at_n_math(sample_params={"n": 1})],
+    version=1,
+)
+math_500 = LightevalTaskConfig(
+    name="math_500",
+    # suite=["custom"],
+    prompt_function=math_prompt_fn,
+    hf_repo="HuggingFaceH4/MATH-500",
+    hf_subset="default",
+    hf_avail_splits=["test"],
+    evaluation_splits=["test"],
+    few_shots_split=None,
+    few_shots_select=None,
+    generation_size=32768,
+    metrics=[Metrics.avg_at_n_math(sample_params={"n": 1})],
+    version=1,
+)
+gpqa_diamond = LightevalTaskConfig(
+    name="gpqa:diamond",
+    # suite=["custom"],
+    prompt_function=gpqa_prompt_fn,
+    hf_repo="Idavidrein/gpqa",
+    hf_subset="gpqa_diamond",
+    hf_avail_splits=["train"],
+    evaluation_splits=["train"],
+    few_shots_split=None,
+    few_shots_select=None,
+    generation_size=32768,  # needed for reasoning models like R1
+    metrics=[Metrics.gpqa_instruct_metric],
+    stop_sequence=[],  # no stop sequence, will use eos token
+    # trust_dataset=True,
+    version=1,
+)
 minerva = LightevalTaskConfig(
     name="minerva",
     # suite=["custom"],
@@ -323,15 +319,15 @@ olympiadbench = LightevalTaskConfig(
 
 # Add tasks to the table
 TASKS_TABLE = []
-# TASKS_TABLE.append(aime24)
-# TASKS_TABLE.append(aime25)
-# TASKS_TABLE.append(math_500)
-# TASKS_TABLE.append(gpqa_diamond)
+TASKS_TABLE.append(aime24)
+TASKS_TABLE.append(aime25)
+TASKS_TABLE.append(math_500)
+TASKS_TABLE.append(gpqa_diamond)
 TASKS_TABLE.append(minerva)
 TASKS_TABLE.append(amc23)
 TASKS_TABLE.append(olympiadbench)
 
 # MODULE LOGIC
 if __name__ == "__main__":
-    print([t["name"] for t in TASKS_TABLE])
+    print([t.name if hasattr(t, "name") else t["name"] for t in TASKS_TABLE])
     print(len(TASKS_TABLE))
