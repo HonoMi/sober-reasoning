@@ -214,7 +214,7 @@ def gpqa_prompt_fn(line, task_name: str = None):
 
 # Define tasks
 aime24 = LightevalTaskConfig(
-    name="aime24",
+    name="sober_custom_aime24",
     # suite=["custom"],
     prompt_function=aime_prompt_fn,
     hf_repo="HuggingFaceH4/aime_2024",
@@ -228,7 +228,7 @@ aime24 = LightevalTaskConfig(
     version=1,
 )
 aime25 = LightevalTaskConfig(
-    name="aime25",
+    name="sober_custom_aime25",
     # suite=["custom"],
     prompt_function=aime_prompt_fn,
     hf_repo="yentinglin/aime_2025",
@@ -242,7 +242,7 @@ aime25 = LightevalTaskConfig(
     version=1,
 )
 math_500 = LightevalTaskConfig(
-    name="math_500",
+    name="sober_custom_math_500",
     # suite=["custom"],
     prompt_function=math_prompt_fn,
     hf_repo="HuggingFaceH4/MATH-500",
@@ -256,7 +256,7 @@ math_500 = LightevalTaskConfig(
     version=1,
 )
 gpqa_diamond = LightevalTaskConfig(
-    name="gpqa:diamond",
+    name="sober_custom_gpqa_diamond",
     # suite=["custom"],
     prompt_function=gpqa_prompt_fn,
     hf_repo="Idavidrein/gpqa",
@@ -272,7 +272,7 @@ gpqa_diamond = LightevalTaskConfig(
     version=1,
 )
 minerva = LightevalTaskConfig(
-    name="minerva",
+    name="sober_custom_minerva",
     # suite=["custom"],
     prompt_function=minerva_prompt_fn,
     hf_repo="knoveleng/Minerva-Math",
@@ -287,7 +287,7 @@ minerva = LightevalTaskConfig(
     version=1,
 )
 amc23 = LightevalTaskConfig(
-    name="amc23",
+    name="sober_custom_amc23",
     # suite=["custom"],
     prompt_function=amc_prompt_fn,
     hf_repo="knoveleng/AMC-23",
@@ -302,7 +302,7 @@ amc23 = LightevalTaskConfig(
     version=1,
 )
 olympiadbench = LightevalTaskConfig(
-    name="olympiadbench",
+    name="sober_custom_olympiadbench",
     # suite=["custom"],
     prompt_function=olympiadbench_prompt_fn,
     hf_repo="knoveleng/OlympiadBench",

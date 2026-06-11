@@ -328,7 +328,9 @@ def main():
         max_model_length = None
 
     folder = args.model.replace("/", "_")
-    fname = f"{args.seed}-{args.temperature}-{args.top_p}-{args.task.split('|')[1]}-{args.max_new_tokens}"
+    task_parts = args.task.split("|")
+    task_name_for_path = task_parts[1] if task_parts[0] == "custom" and len(task_parts) > 1 else task_parts[0]
+    fname = f"{args.seed}-{args.temperature}-{args.top_p}-{task_name_for_path}-{args.max_new_tokens}"
     if max_model_length != args.max_new_tokens:
         fname += f"-{max_model_length}"
     if not args.use_chat_template:
