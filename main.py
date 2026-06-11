@@ -33,6 +33,15 @@ def str_to_bool(value):
     raise argparse.ArgumentTypeError(f"Invalid boolean value: {value}")
 
 
+def normalize_parallel_type(parallel_type: str) -> str:
+    normalized = parallel_type.lower().replace("-", "_")
+    if normalized in {"data_parallel", "data", "dp"}:
+        return "data_parallel"
+    if normalized in {"model_parallel", "tensor_parallel", "tensor", "tp"}:
+        return "model_parallel"
+    raise argparse.ArgumentTypeError(f"Invalid parallel_type: {parallel_type}")
+
+
 def _is_enable_thinking_kwarg_error(exc: Exception) -> bool:
     message = str(exc)
     return "enable_thinking" in message and (
@@ -285,6 +294,8 @@ def parse_args():
     parser.add_argument("--use_chat_template", action="store_true")
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--launcher_type", type=str, default="VLLM")
+    parser.add_argument("--parallel_type", type=normalize_parallel_type, default="data_parallel")
+    parser.add_argument("--num_gpus", type=int, default=1)
     return parser.parse_args()
 
 
@@ -373,6 +384,9 @@ def main():
         load_responses_from_details_date_id=None,
     )
 
+    tensor_parallel_size = args.num_gpus if args.parallel_type == "model_parallel" else 1
+    data_parallel_size = args.num_gpus if args.parallel_type == "data_parallel" else 1
+
     model_config = VLLMModelConfig(
         # pretrained=args.model,
         model_name=args.model,
@@ -380,6 +394,8 @@ def main():
         seed=args.seed,
         max_model_length=max_model_length,
         gpu_memory_utilization=args.gpu_memory_utilization,
+        tensor_parallel_size=tensor_parallel_size,
+        data_parallel_size=data_parallel_size,
         trust_remote_code=_is_llm_jp4_model_name(args.model),
         system_prompt=system_prompt,
         generation_parameters=GenerationParameters(
@@ -430,6 +446,10 @@ def main():
         "slurm_job_id": os.environ.get("SLURM_JOB_ID"),
         "version": __version__,
         "launcher_type": args.launcher_type,
+        "parallel_type": args.parallel_type,
+        "num_gpus": args.num_gpus,
+        "tensor_parallel_size": tensor_parallel_size,
+        "data_parallel_size": data_parallel_size,
         "device_name": torch.cuda.get_device_name(),
         # "lighteval_config": results["config_general"],
     }
