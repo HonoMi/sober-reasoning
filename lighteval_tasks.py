@@ -36,6 +36,21 @@ _NO_SOBER_PROMPT = os.getenv("NO_SOBER_PROMPT", "0") == "1"
 _PROMPT_THINK_TAG = os.getenv("SOBER_PROMPT_THINK_TAG", "0") == "1"
 
 logger = getLogger(__name__)
+_LOGGED_PROMPT_TASKS = set()
+
+PROMPT_THINK_TAG_SUFFIX = "Enclose your reasoning process within <think>.../think>. <think>"
+
+
+def log_first_prompt(task_name: str, query: str) -> None:
+    task_key = task_name or "unknown"
+    if task_key in _LOGGED_PROMPT_TASKS:
+        return
+    logger.info(
+        "Task: %s; context prompt (starting on next line):\n%s",
+        task_key,
+        query,
+    )
+    _LOGGED_PROMPT_TASKS.add(task_key)
 
 
 # Prompt template adapted from
@@ -56,9 +71,11 @@ if _NO_SOBER_PROMPT:
 else:
     MATH_QUERY_TEMPLATE = dedent(
         """
-        Solve the following math problem efficiently and clearly. The last line of your response should be of the following format: 'Therefore, the final answer is: $\\boxed{{ANSWER}}$.' (without quotes) where ANSWER is just the final number or expression that solves the problem. Think step by step before answering.
+        Solve the following math problem efficiently and clearly.
  
         {Question}
+
+        Think step by step about the reasoning process in the mind and then provide the user with only the final number or expression within \\boxed{{...}}, e.g. \\boxed{{42}}.
         """
     ).strip()
 
@@ -80,7 +97,7 @@ if _NO_SOBER_PROMPT:
 else:
     GPQA_QUERY_TEMPLATE = dedent(
         """
-        Answer the following multiple choice question. The last line of your response should be of the following format: 'Answer: $LETTER' (without quotes) where LETTER is one of ABCD. Think step by step before answering.
+        Answer the following multiple choice question.
 
         {Question}
 
@@ -88,31 +105,35 @@ else:
         B) {B}
         C) {C}
         D) {D}
+
+        Think step by step about the reasoning process in the mind and then provide the user with only the letter choice (A, B, C, or D) within \\boxed{{...}}, e.g. \\boxed{{A}}, as your final response.
         """
     ).strip()
 
 
 extra_user_instruction = os.getenv("SOBER_EXTRA_USER_INSTRUCTION", None)
 if extra_user_instruction is not None:
+    extra_user_instruction = extra_user_instruction.strip()
+    extra_user_instruction = extra_user_instruction.replace('boxed{}', 'boxed{{}}')
     math_query_template_org = MATH_QUERY_TEMPLATE
-    MATH_QUERY_TEMPLATE += " " + extra_user_instruction.replace('boxed{}', 'boxed{{}}')
+    MATH_QUERY_TEMPLATE += " " + extra_user_instruction
     # show old and new
     logger.info(f"Original MATH_QUERY_TEMPLATE:\n{math_query_template_org}")
     logger.info(f"New MATH_QUERY_TEMPLATE:\n{MATH_QUERY_TEMPLATE}")
 
     gpqa_query_template_org = GPQA_QUERY_TEMPLATE
-    GPQA_QUERY_TEMPLATE += " " + extra_user_instruction.replace('boxed{}', 'boxed{{}}')
+    GPQA_QUERY_TEMPLATE += " " + extra_user_instruction
     logger.info(f"Original GPQA_QUERY_TEMPLATE:\n{gpqa_query_template_org}")
     logger.info(f"New GPQA_QUERY_TEMPLATE:\n{GPQA_QUERY_TEMPLATE}")
 
 if _PROMPT_THINK_TAG:
     math_query_template_org = MATH_QUERY_TEMPLATE
-    MATH_QUERY_TEMPLATE += "\n<think>"
+    MATH_QUERY_TEMPLATE = MATH_QUERY_TEMPLATE.rstrip() + "\n" + PROMPT_THINK_TAG_SUFFIX
     logger.info(f"Original MATH_QUERY_TEMPLATE:\n{math_query_template_org}")
     logger.info(f"New MATH_QUERY_TEMPLATE:\n{MATH_QUERY_TEMPLATE}")
 
     gpqa_query_template_org = GPQA_QUERY_TEMPLATE
-    GPQA_QUERY_TEMPLATE += "\n<think>"
+    GPQA_QUERY_TEMPLATE = GPQA_QUERY_TEMPLATE.rstrip() + "\n" + PROMPT_THINK_TAG_SUFFIX
     logger.info(f"Original GPQA_QUERY_TEMPLATE:\n{gpqa_query_template_org}")
     logger.info(f"New GPQA_QUERY_TEMPLATE:\n{GPQA_QUERY_TEMPLATE}")
 
@@ -147,27 +168,33 @@ if _PROMPT_THINK_TAG:
 
 
 def math_prompt_fn(line, task_name: str = None):
+    query = MATH_QUERY_TEMPLATE.format(Question=line["problem"])
+    log_first_prompt(task_name, query)
     return Doc(
         task_name=task_name,
-        query=MATH_QUERY_TEMPLATE.format(Question=line["problem"]),
+        query=query,
         choices=[line["solution"]],
         gold_index=0,
     )
 
 
 def aime_prompt_fn(line, task_name: str = None):
+    query = MATH_QUERY_TEMPLATE.format(Question=line["problem"])
+    log_first_prompt(task_name, query)
     return Doc(
         task_name=task_name,
-        query=MATH_QUERY_TEMPLATE.format(Question=line["problem"]),
+        query=query,
         choices=[line["answer"]],
         gold_index=0,
     )
 
 
 def amc_prompt_fn(line, task_name: str = None):
+    query = MATH_QUERY_TEMPLATE.format(Question=line["problem"])
+    log_first_prompt(task_name, query)
     return Doc(
         task_name=task_name,
-        query=MATH_QUERY_TEMPLATE.format(Question=line["problem"]),
+        query=query,
         choices=[line["answer"]],
         gold_index=0,
     )
@@ -175,9 +202,11 @@ def amc_prompt_fn(line, task_name: str = None):
 
 def minerva_prompt_fn(line, task_name: str = None):
     try:
+        query = MATH_QUERY_TEMPLATE.format(Question=line["problem"])
+        log_first_prompt(task_name, query)
         return Doc(
             task_name=task_name,
-            query=MATH_QUERY_TEMPLATE.format(Question=line["problem"]),
+            query=query,
             choices=[line["solution"]],
             gold_index=0,
         )
@@ -188,9 +217,11 @@ def minerva_prompt_fn(line, task_name: str = None):
 
 
 def olympiadbench_prompt_fn(line, task_name: str = None):
+    query = MATH_QUERY_TEMPLATE.format(Question=line["question"])
+    log_first_prompt(task_name, query)
     return Doc(
         task_name=task_name,
-        query=MATH_QUERY_TEMPLATE.format(Question=line["question"]),
+        query=query,
         choices=[line["answer"]],
         gold_index=0,
     )
@@ -203,6 +234,7 @@ def gpqa_prompt_fn(line, task_name: str = None):
     query = GPQA_QUERY_TEMPLATE.format(
         A=choices[0], B=choices[1], C=choices[2], D=choices[3], Question=line["Question"]
     )
+    log_first_prompt(task_name, query)
     return Doc(
         task_name=task_name,
         query=query,
