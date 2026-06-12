@@ -42,6 +42,25 @@ def normalize_parallel_type(parallel_type: str) -> str:
     raise argparse.ArgumentTypeError(f"Invalid parallel_type: {parallel_type}")
 
 
+def patch_lighteval_vllm_data_parallel() -> None:
+    from lighteval.models.vllm import vllm_model
+
+    if getattr(vllm_model.VLLMModel, "_sober_vllm_dp_patch_installed", False):
+        return
+
+    original_create_auto_model = vllm_model.VLLMModel._create_auto_model
+
+    @functools.wraps(original_create_auto_model)
+    def wrapped_create_auto_model(self, config):
+        model = original_create_auto_model(self, config)
+        if config.data_parallel_size > 1 and config.tensor_parallel_size == 1:
+            self.model_args.pop("distributed_executor_backend", None)
+        return model
+
+    vllm_model.VLLMModel._create_auto_model = wrapped_create_auto_model
+    vllm_model.VLLMModel._sober_vllm_dp_patch_installed = True
+
+
 def _is_enable_thinking_kwarg_error(exc: Exception) -> bool:
     message = str(exc)
     return "enable_thinking" in message and (
@@ -386,6 +405,7 @@ def main():
 
     tensor_parallel_size = args.num_gpus if args.parallel_type == "model_parallel" else 1
     data_parallel_size = args.num_gpus if args.parallel_type == "data_parallel" else 1
+    patch_lighteval_vllm_data_parallel()
 
     model_config = VLLMModelConfig(
         # pretrained=args.model,
