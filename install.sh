@@ -1,11 +1,28 @@
 #!/bin/bash
 
-pip install --no-cache-dir torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cu121
-# pip install --no-cache-dir vllm==0.7.2
-pip install --no-cache-dir setuptools
-pip install --no-cache-dir flash-attn --no-build-isolation
-# pip install --no-cache-dir lighteval==0.8.1
-pip install --no-cache-dir math-verify==0.5.2
-pip install --no-cache-dir fsspec s3fs more-itertools
-pip install --no-cache-dir vllm==0.10.1
-pip install --no-cache-dir lighteval==0.12.2
+set -euo pipefail
+
+pyenv_name=sober-reasoning
+python_bin="$(pyenv prefix "$pyenv_name")/bin/python"
+
+"$python_bin" -m pip install -U pip setuptools wheel
+
+# Match the CUDA 12.8 module loaded by the evaluation launcher.
+"$python_bin" -m pip install -U \
+    --index-url https://download.pytorch.org/whl/cu128 \
+    "torch==2.10.0" \
+    "torchvision==0.25.0" \
+    "torchaudio==2.10.0"
+
+"$python_bin" -m pip install -U "vllm==0.19.1"
+"$python_bin" -m pip install -U "transformers==5.5.4" sentencepiece
+
+# vLLM ships the CUDA attention kernels used by this evaluator. A standalone
+# flash-attn build would be tied to the PyTorch ABI and is intentionally omitted.
+"$python_bin" -m pip install -U "math-verify==0.5.2"
+"$python_bin" -m pip install -U fsspec s3fs more-itertools
+
+# PyPI lighteval 0.12/0.13 rejects vLLM >=0.10.2 at runtime. Pin the upstream
+# revision that supports the current vLLM tokenizer and model APIs.
+"$python_bin" -m pip install -U \
+    "lighteval @ git+https://github.com/huggingface/lighteval.git@64f4f5ae173626509fad6e477ca4ee56ebb26129"
