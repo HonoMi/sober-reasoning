@@ -4,6 +4,7 @@ import torch
 import functools
 import logging
 import re
+import tempfile
 from lighteval.logging.evaluation_tracker import EvaluationTracker
 from lighteval.models.vllm.vllm_model import VLLMModelConfig
 from lighteval.models.model_input import GenerationParameters
@@ -298,6 +299,7 @@ def parse_args():
     parser.add_argument("--top_p", type=float, default=0.9)
     parser.add_argument("--top_k", type=int, default=None)
     parser.add_argument("--repetition_penalty", type=float, default=None)
+    parser.add_argument("--presence_penalty", type=float, default=None)
     parser.add_argument("--task", type=str, default="lighteval|aime24|0|0")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--max-samples", type=int, default=None)
@@ -339,6 +341,14 @@ def _resolve_extra_user_instruction(args) -> str | None:
         return get_instruction(args.extra_user_instruction_name)
 
     return os.getenv("SOBER_EXTRA_USER_INSTRUCTION", None)
+
+
+def _new_response_cache_dir(output_dir: str) -> str:
+    # Lighteval's cache key omits rendered prompts and prompt-function bodies.
+    # A fresh directory also protects --overwrite and prompt edits in the same output directory.
+    parent = os.path.join(os.path.abspath(output_dir), ".lighteval_response_cache")
+    os.makedirs(parent, exist_ok=True)
+    return tempfile.mkdtemp(prefix="run-", dir=parent)
 
 
 def main():
@@ -406,10 +416,12 @@ def main():
     tensor_parallel_size = args.num_gpus if args.parallel_type == "model_parallel" else 1
     data_parallel_size = args.num_gpus if args.parallel_type == "data_parallel" else 1
     patch_lighteval_vllm_data_parallel()
+    response_cache_dir = _new_response_cache_dir(output_dir)
 
     model_config = VLLMModelConfig(
         # pretrained=args.model,
         model_name=args.model,
+        cache_dir=response_cache_dir,
         dtype=args.dtype,
         seed=args.seed,
         max_model_length=max_model_length,
@@ -425,6 +437,7 @@ def main():
             top_p=args.top_p,
             top_k=args.top_k,
             repetition_penalty=args.repetition_penalty,
+            presence_penalty=args.presence_penalty,
         ),
     )
 
@@ -450,6 +463,7 @@ def main():
         "top_p": args.top_p,
         "top_k": args.top_k,
         "repetition_penalty": args.repetition_penalty,
+        "presence_penalty": args.presence_penalty,
         "task": args.task,
         "max_new_tokens": args.max_new_tokens,
         "max_model_length": max_model_length,
@@ -470,6 +484,8 @@ def main():
         "num_gpus": args.num_gpus,
         "tensor_parallel_size": tensor_parallel_size,
         "data_parallel_size": data_parallel_size,
+        "response_cache_dir": response_cache_dir,
+        "response_cache_policy": "fresh_execution",
         "device_name": torch.cuda.get_device_name(),
         # "lighteval_config": results["config_general"],
     }

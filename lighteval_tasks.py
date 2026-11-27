@@ -38,7 +38,7 @@ _PROMPT_THINK_TAG = os.getenv("SOBER_PROMPT_THINK_TAG", "0") == "1"
 logger = getLogger(__name__)
 _LOGGED_PROMPT_TASKS = set()
 
-PROMPT_THINK_TAG_SUFFIX = "Enclose your reasoning process within <think>.../think>. <think>"
+PROMPT_THINK_TAG_SUFFIX = "Enclose your reasoning process within <think>...</think>. <think>"
 
 
 def log_first_prompt(task_name: str, query: str) -> None:
